@@ -1,6 +1,8 @@
 from pyrogram import filters
 from pyrogram.types import Message, InlineKeyboardMarkup
 import logging
+from mimetypes import guess_type
+from pathlib import PurePath
 from secrets import token_hex
 
 from file_xor import roxe
@@ -50,12 +52,16 @@ async def handle_user_file(_, msg: Message):
     dl_link = f"{base}/dl/{file_id}?code={secret_code}" if base else ""
     stream_link = f"{base}/stream/{file_id}?code={secret_code}" if base else ""
 
+    original_name = getattr(media, "file_name", None) or ""
+    mime_type = (getattr(media, "mime_type", None) or "").lower()
+    guessed_mime = (guess_type(original_name)[0] or "").lower()
     is_video = bool(
         msg.video
-        or (
-            msg.document
-            and (msg.document.mime_type or "").lower().startswith("video/")
-        )
+        or mime_type.startswith("video/")
+        or guessed_mime.startswith("video/")
+        or PurePath(original_name).suffix.lower() in {
+            ".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".mpeg", ".mpg", ".ts"
+        }
     )
 
     if is_video:
