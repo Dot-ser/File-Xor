@@ -3,6 +3,7 @@ from pyrogram import filters
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from config import BotInfoConfig
 from file_xor.lang import msg_translate , lang
+from file_xor.version import __version__
 
 @roxe.on_callback_query(filters.regex(r"^start_back$"))
 async def _help_back_cb(_, query: CallbackQuery):
@@ -36,7 +37,7 @@ async def _help_back_cb(_, query: CallbackQuery):
 @roxe.on_callback_query(filters.regex(r"^show_help$"))
 async def _show_help_cb(_, query: CallbackQuery):
     """Show the MenuText when user presses the inline Help button."""
-    caption = msg_translate(lang, "MenuText")
+    caption = f"{msg_translate(lang, \"MenuText\")}\\n\\n📦 **Version:** `{__version__}`"
 
     buttons = InlineKeyboardMarkup(
         [
