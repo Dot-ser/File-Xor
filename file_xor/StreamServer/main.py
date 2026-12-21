@@ -83,7 +83,7 @@ async def transmit_file(file_id):
         end = min(end, file_size - 1)
         status_code = 206
 
-    chunk_size = ServerConfig.CHUNK_SIZE * 1024 * 1024
+    chunk_size = max(1, ServerConfig.CHUNK_SIZE) * 1024 * 1024
     offset_chunks = start // chunk_size
     content_length = end - start + 1
     chunks_to_stream = ceil((start % chunk_size + content_length) / chunk_size)
