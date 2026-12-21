@@ -37,7 +37,7 @@ async def _help_back_cb(_, query: CallbackQuery):
 @roxe.on_callback_query(filters.regex(r"^show_help$"))
 async def _show_help_cb(_, query: CallbackQuery):
     """Show the MenuText when user presses the inline Help button."""
-    caption = f"{msg_translate(lang, \"MenuText\")}\\n\\n📦 **Version:** `{__version__}`"
+    caption = msg_translate(lang, "MenuText") + f"\n\n📦 **Version:** `{__version__}`"
 
     buttons = InlineKeyboardMarkup(
         [
