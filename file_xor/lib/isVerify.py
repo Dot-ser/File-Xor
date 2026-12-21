@@ -18,14 +18,9 @@ def is_admin(user_id: int) -> bool:
 # Check if a user is banned
 # ------------------------------
 async def is_banned(user_id: int) -> bool:
-    # Ensure DB initialization completed (if scheduled on the running loop)
-    try:
-        await ensure_db_ready()
-    except Exception:
-        # If waiting fails for some reason, continue and let the subsequent
-        # attribute access raise a clearer exception for troubleshooting.
-        pass
-    
+    # Initialize the database on the active bot event loop before querying it.
+    await ensure_db_ready()
+
     if db.pg_pool:
         async with db.pg_pool.acquire() as conn:
             row = await conn.fetchrow("SELECT 1 FROM bans WHERE user_id = $1", user_id)
