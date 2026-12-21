@@ -19,7 +19,7 @@ class ServerConfig:
     # Server related configurations
     DOMAIN_URL = os.environ.get("DOMAIN_URL", "")
     DOWNLOAD_PATH = os.environ.get("DOWNLOAD_PATH", "./downloads")
-    MAX_FILE_SIZE = int(os.environ.get("MAX_FILE_SIZE", "2048"))  # in MB
+    MAX_FILE_SIZE = int(os.environ.get("MAX_FILE_SIZE", "4096"))  # in MB (4 GiB)
     GEN_SECRET_KEY_LENGTH = int(os.environ.get("GEN_SECRET_KEY_LENGTH", "8"))
     CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE", "1"))  # in MB
     BIND_ADDRESS = os.environ.get("BIND_ADDRESS", "0.0.0.0")
