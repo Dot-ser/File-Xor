@@ -37,12 +37,25 @@ class ServerConfig:
         host = load_host_url()
         return host or ""
 
+def _parse_user_ids(value: str):
+    """Parse comma- or whitespace-separated Telegram user IDs."""
+    ids = []
+    for item in value.replace(",", " ").split():
+        try:
+            user_id = int(item)
+        except ValueError:
+            continue
+        if user_id > 0 and user_id not in ids:
+            ids.append(user_id)
+    return ids
+
+
 class BotInfoConfig:
-    # Bot related configurations    
+    # Bot related configurations
     BOT_NAME = os.environ.get("BOT_NAME", "FILE XOR")
     BOT_LOGO = os.environ.get("BOT_LOGO", "https://files.catbox.moe/8cl88o.jpg")
     OWNER_ID = int(os.environ.get("OWNER_ID", "123456789"))
-    SUDO = list(map(int, os.environ.get("SUDO", "0").split(',')))
+    SUDO = _parse_user_ids(os.environ.get("SUDO", "0"))
     DATABASE_URL = os.environ.get("DATABASE_URL", "")
     MODE = os.environ.get("MODE", "private").lower() 
     LANG = os.environ.get("LANG", "en")  # Default language code
