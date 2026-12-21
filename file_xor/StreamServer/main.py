@@ -16,7 +16,7 @@ bp = Blueprint('main', __name__)
 def _valid_file_code(file, code):
     """Validate the download secret stored in the file message caption."""
     caption = getattr(file, 'caption', '') or ''
-    secret_match = re_search(r'secret_code\\s*=\\s*([0-9a-fA-F]+)', caption)
+    secret_match = re_search(r'secret_code\s*=\s*([0-9a-fA-F]+)', caption)
     return bool(secret_match and code and code == secret_match.group(1))
 
 
@@ -62,7 +62,7 @@ async def transmit_file(file_id):
 
     if range_header:
         # Support one byte range. Reject malformed and multipart ranges.
-        range_match = re_match(r'^bytes=(\\d*)-(\\d*)$', range_header.strip())
+        range_match = re_match(r'^bytes=(\d*)-(\d*)$', range_header.strip())
         if not range_match or (not range_match.group(1) and not range_match.group(2)):
             abort(416, 'Invalid or unsupported byte range')
 
