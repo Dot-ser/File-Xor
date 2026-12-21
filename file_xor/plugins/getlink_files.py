@@ -1,12 +1,13 @@
 from pyrogram import filters
 from pyrogram.types import Message, InlineKeyboardMarkup
 import logging
+from secrets import token_hex
+
+from file_xor import roxe
+from config import TgConfig, ServerConfig, BotInfoConfig
+from file_xor.lang import msg_translate, lang
 from file_xor.lib.url_utils import normalize_base_url, is_valid_http_url
 from file_xor.lib.button_builder import build_button_row
-from secrets import token_hex
-from file_xor import roxe
-from config import TgConfig, ServerConfig
-from file_xor.lang import msg_translate , lang
 from file_xor.lib.isVerify import isPrivate, isBanned
 
 
@@ -18,46 +19,65 @@ from file_xor.lib.isVerify import isPrivate, isBanned
 @isBanned
 async def handle_user_file(_, msg: Message):
     sender_id = msg.from_user.id
-    secret_code = token_hex(ServerConfig.GEN_SECRET_KEY_LENGTH)
+
+    media = next(
+        (getattr(msg, field, None) for field in
+         ("document", "video", "video_note", "audio", "voice", "photo")
+         if getattr(msg, field, None)),
+        None,
+    )
+    file_size = getattr(media, "file_size", 0) or 0
+    max_size = ServerConfig.MAX_FILE_SIZE * 1024 * 1024
+    if max_size > 0 and file_size > max_size:
+        return await msg.reply(
+            f"❌ This file is too large. Maximum allowed size is {ServerConfig.MAX_FILE_SIZE} MB."
+        )
+
+    secret_code = token_hex(max(1, ServerConfig.GEN_SECRET_KEY_LENGTH))
 
     try:
         file = await msg.copy(
             chat_id=TgConfig.FILEDB_CHANNEL,
             caption=f"||sender_id={sender_id},\n secret_code={secret_code}||"
         )
-    except Exception as e:
-        return await msg.reply(f"❌ Failed to store file:\n`{e}`")
+    except Exception:
+        logging.exception("Failed to store uploaded file for user %s", sender_id)
+        return await msg.reply("❌ Failed to store file. Please try again later.")
 
     file_id = file.id
-    # Normalize base URL: ensure scheme and no trailing slash
     base = normalize_base_url(ServerConfig.get_domain_url())
 
     dl_link = f"{base}/dl/{file_id}?code={secret_code}" if base else ""
     stream_link = f"{base}/stream/{file_id}?code={secret_code}" if base else ""
 
-    # For videos or streamable files
-    lang = TgConfig  # placeholder to indicate TgConfig available
-    # Use configured bot language for messages
-    from config import BotInfoConfig
+    is_video = bool(
+        msg.video
+        or (
+            msg.document
+            and (msg.document.mime_type or "").lower().startswith("video/")
+        )
+    )
 
-    if (msg.document and msg.document.mime_type and 'video' in msg.document.mime_type) or msg.video:
+    if is_video:
         template = msg_translate(lang, "MediaLinksText")
-        text = template % {'dl_link': dl_link, 'stream_link': stream_link}
-        first_row = build_button_row([
-            ('🔗 Download', dl_link if is_valid_http_url(dl_link) else ''),
-            ('▶️ Stream', stream_link if is_valid_http_url(stream_link) else ''),
-        ])
+        text = template % {"dl_link": dl_link, "stream_link": stream_link}
         buttons = [
-            first_row,
-            build_button_row([('❌ Revoke', f'rm_{file_id}_{secret_code}')])
+            build_button_row([
+                ("🔗 Download", dl_link if is_valid_http_url(dl_link) else ""),
+                ("▶️ Stream", stream_link if is_valid_http_url(stream_link) else ""),
+            ]),
+            build_button_row([("❌ Revoke", f"rm_{file_id}_{secret_code}")]),
         ]
     else:
         template = msg_translate(lang, "FileLinksText")
-        text = template % {'dl_link': dl_link}
+        text = template % {"dl_link": dl_link}
         buttons = [
-            build_button_row([('🔗 Download', dl_link if is_valid_http_url(dl_link) else '')]),
-            build_button_row([('❌ Revoke', f'rm_{file_id}_{secret_code}')])
+            build_button_row([("🔗 Download", dl_link if is_valid_http_url(dl_link) else "")]),
+            build_button_row([("❌ Revoke", f"rm_{file_id}_{secret_code}")]),
         ]
+
+    if not base:
+        text += "\n\n⚠️ Set DOMAIN_URL (or configure a public host URL) to enable clickable links."
 
     try:
         await msg.reply(
@@ -65,17 +85,12 @@ async def handle_user_file(_, msg: Message):
             quote=True,
             reply_markup=InlineKeyboardMarkup(buttons),
         )
-    except Exception as e:
-        # Handle invalid button URL errors (eg. missing scheme in DOMAIN_URL)
-        logging.exception("Failed to send message with buttons: %s", e)
-        err_str = str(e)
-        if 'BUTTON_URL_INVALID' in err_str or 'ButtonUrlInvalid' in err_str:
-            # Send message without buttons and show cleaned links so user can still access them
-            fallback_text = text + "\n\nNote: button URL was invalid — showing links inline:\n"
-            fallback_text += f"Download: {dl_link}\n"
-            if 'stream_link' in locals():
-                fallback_text += f"Stream: {stream_link}\n"
+    except Exception as exc:
+        logging.exception("Failed to send link buttons for stored file %s", file_id)
+        if "BUTTON_URL_INVALID" in str(exc) or "ButtonUrlInvalid" in str(exc):
+            fallback_text = text + "\n\nDownload: " + (dl_link or "URL not configured")
+            if is_video:
+                fallback_text += "\nStream: " + (stream_link or "URL not configured")
             await msg.reply(fallback_text, quote=True)
         else:
-            # Unknown error, re-raise to surface it
             raise
