@@ -17,7 +17,7 @@ async def start_command(_, message: Message):
     caption = (
         msg_translate(lang, "WelcomeMe").format(first_name=first_name, bot_name=BotInfoConfig.BOT_NAME)
         if cmd == "start"
-        else f"{msg_translate(lang, \"MenuText\")}\\n\\n📦 **Version:** `{__version__}`"
+        else msg_translate(lang, "MenuText") + f"\n\n📦 **Version:** `{__version__}`"
     )
 
     # Base URL buttons shown in both start and help
