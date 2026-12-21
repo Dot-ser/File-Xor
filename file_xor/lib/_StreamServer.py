@@ -1,5 +1,6 @@
 from datetime import datetime
-from mimetypes import guess_type
+from mimetypes import guess_extension, guess_type
+from pathlib import PurePath
 
 from pyrogram.types import Message
 from file_xor import roxe
@@ -40,11 +41,17 @@ def get_file_properties(msg: Message):
     if media is None:
         abort(400, "Unknown file type.")
 
-    file_name = getattr(media, "file_name", None)
     file_size = int(getattr(media, "file_size", 0) or 0)
+    mime_type = getattr(media, "mime_type", None)
+    file_name = getattr(media, "file_name", None)
+
+    # Infer an extension from Telegram MIME metadata when no extension exists.
+    inferred_extension = guess_extension(mime_type, strict=False) if mime_type else None
+    if inferred_extension:
+        inferred_extension = inferred_extension.lstrip(".")
 
     if not file_name:
-        file_format = {
+        fallback_extension = inferred_extension or {
             "document": "bin",
             "video": "mp4",
             "audio": "mp3",
@@ -53,13 +60,10 @@ def get_file_properties(msg: Message):
             "video_note": "mp4",
         }.get(file_type, "bin")
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        file_name = f"{file_type}-{timestamp}.{file_format}"
+        file_name = f"{file_type}-{timestamp}.{fallback_extension}"
+    elif not PurePath(file_name).suffix and inferred_extension:
+        file_name = f"{file_name}.{inferred_extension}"
 
-    # Prefer extension-based detection when possible; Telegram's MIME metadata
-    # is a useful fallback for files with unknown or missing extensions.
-    mime_type = guess_type(file_name)[0]
-    if not mime_type:
-        mime_type = getattr(media, "mime_type", None)
-    mime_type = mime_type or "application/octet-stream"
+    mime_type = guess_type(file_name)[0] or mime_type or "application/octet-stream"
 
     return file_name, file_size, mime_type
