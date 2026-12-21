@@ -4,6 +4,7 @@ from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, 
 from config import BotInfoConfig
 from file_xor.lang import msg_translate , lang
 from file_xor.lib.isVerify import isPrivate , isBanned
+from file_xor.version import __version__
 
 
 @roxe.on_message(filters.command(["start", "help"]))
@@ -16,7 +17,7 @@ async def start_command(_, message: Message):
     caption = (
         msg_translate(lang, "WelcomeMe").format(first_name=first_name, bot_name=BotInfoConfig.BOT_NAME)
         if cmd == "start"
-        else msg_translate(lang, "MenuText")
+        else f"{msg_translate(lang, \"MenuText\")}\\n\\n📦 **Version:** `{__version__}`"
     )
 
     # Base URL buttons shown in both start and help
